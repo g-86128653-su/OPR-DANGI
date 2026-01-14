@@ -1,0 +1,311 @@
+
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMK Dangi OPR Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        @media print {
+            .no-print {
+                display: none;
+            }
+        }
+        /* Custom styles for government-look table */
+        .report-table td {
+            border: 1px solid black;
+            padding: 8px;
+            vertical-align: top;
+        }
+        .report-header {
+            border-bottom: 3px double black;
+        }
+    </style>
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.2.0",
+        "react-dom": "https://esm.sh/react-dom@18.2.0",
+        "html2canvas": "https://esm.sh/html2canvas@1.4.1",
+        "jspdf": "https://esm.sh/jspdf@2.5.1"
+      }
+    }
+    </script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="module">
+        import React, { useState, useRef } from 'react';
+        import ReactDOM from 'react-dom';
+        import html2canvas from 'html2canvas';
+        import { jsPDF } from 'jspdf';
+
+        const LOGO_URL = 'https://iili.io/f8vXxKN.png';
+
+        const App = () => {
+            const [data, setData] = useState({
+                namaProgram: '',
+                anjuran: '',
+                tarikh: '',
+                masa: '',
+                tempat: '',
+                sasaran: '',
+                objektif: '',
+                aktiviti: '',
+                kekuatan: '',
+                kelemahan: '',
+                images: [],
+            });
+
+            const [isGenerating, setIsGenerating] = useState(false);
+            const reportRef = useRef(null);
+
+            const handleInputChange = (e) => {
+                const { name, value } = e.target;
+                setData((prev) => ({ ...prev, [name]: value }));
+            };
+
+            const handleImageUpload = (e) => {
+                const files = e.target.files;
+                if (!files) return;
+
+                const remainingSlots = 6 - data.images.length;
+                const filesToProcess = Array.from(files).slice(0, remainingSlots);
+
+                filesToProcess.forEach((file) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        setData((prev) => ({
+                            ...prev,
+                            images: [...prev.images, reader.result].slice(0, 6),
+                        }));
+                    };
+                    reader.readAsDataURL(file);
+                });
+            };
+
+            const removeImage = (index) => {
+                setData((prev) => ({
+                    ...prev,
+                    images: prev.images.filter((_, i) => i !== index),
+                }));
+            };
+
+            const generatePDF = async () => {
+                if (!reportRef.current) return;
+                setIsGenerating(true);
+
+                try {
+                    // Beri masa untuk imej render sepenuhnya
+                    await new Promise(resolve => setTimeout(resolve, 800));
+                    
+                    const canvas = await html2canvas(reportRef.current, {
+                        scale: 2,
+                        useCORS: true,
+                        logging: false,
+                        backgroundColor: '#ffffff',
+                    });
+
+                    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                    const pdf = new jsPDF({
+                        orientation: 'portrait',
+                        unit: 'mm',
+                        format: 'a4',
+                    });
+
+                    const pdfWidth = pdf.internal.pageSize.getWidth();
+                    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+
+                    pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+                    pdf.save(`OPR_${data.namaProgram.replace(/\s+/g, '_') || 'SMK_DANGI'}.pdf`);
+                } catch (error) {
+                    console.error('PDF Generation Error:', error);
+                    alert('Gagal menjana PDF. Sila pastikan gambar tidak terlalu besar.');
+                } finally {
+                    setIsGenerating(false);
+                }
+            };
+
+            return (
+                React.createElement('div', { className: 'min-h-screen p-4 md:p-8 flex flex-col items-center' },
+                    // UI App (Input Form)
+                    React.createElement('div', { className: 'flex flex-col items-center mb-8 text-center no-print' },
+                        React.createElement('img', { src: LOGO_URL, alt: 'Logo', className: 'w-32 h-auto mb-4' }),
+                        React.createElement('h1', { className: 'text-2xl md:text-3xl font-bold text-blue-900' }, 'ONE PAGE REPORT (OPR) SMK DANGI'),
+                        React.createElement('p', { className: 'text-gray-600 mt-2' }, 'Sistem Penjanaan Laporan Pantas & Profesional')
+                    ),
+
+                    React.createElement('div', { className: 'w-full max-w-4xl bg-white rounded-xl shadow-lg p-6 mb-12 no-print border border-gray-200' },
+                        React.createElement('div', { className: 'grid grid-cols-1 md:grid-cols-2 gap-6' },
+                            // Maklumat Kiri
+                            React.createElement('div', { className: 'space-y-4' },
+                                React.createElement('h2', { className: 'text-lg font-semibold border-b pb-2 text-gray-700' }, 'Maklumat Program'),
+                                React.createElement('div', null,
+                                    React.createElement('label', { className: 'block text-xs font-bold uppercase text-gray-500' }, 'Nama Program'),
+                                    React.createElement('input', { name: 'namaProgram', value: data.namaProgram, onChange: handleInputChange, className: 'w-full border p-2 rounded mt-1' })
+                                ),
+                                React.createElement('div', null,
+                                    React.createElement('label', { className: 'block text-xs font-bold uppercase text-gray-500' }, 'Anjuran'),
+                                    React.createElement('input', { name: 'anjuran', value: data.anjuran, onChange: handleInputChange, className: 'w-full border p-2 rounded mt-1' })
+                                ),
+                                React.createElement('div', { className: 'grid grid-cols-2 gap-2' },
+                                    React.createElement('div', null,
+                                        React.createElement('label', { className: 'block text-xs font-bold uppercase text-gray-500' }, 'Tarikh'),
+                                        React.createElement('input', { type: 'date', name: 'tarikh', value: data.tarikh, onChange: handleInputChange, className: 'w-full border p-2 rounded mt-1' })
+                                    ),
+                                    React.createElement('div', null,
+                                        React.createElement('label', { className: 'block text-xs font-bold uppercase text-gray-500' }, 'Masa'),
+                                        React.createElement('input', { name: 'masa', value: data.masa, onChange: handleInputChange, className: 'w-full border p-2 rounded mt-1', placeholder: 'cth: 8.00 pagi' })
+                                    )
+                                ),
+                                React.createElement('div', null,
+                                    React.createElement('label', { className: 'block text-xs font-bold uppercase text-gray-500' }, 'Tempat'),
+                                    React.createElement('input', { name: 'tempat', value: data.tempat, onChange: handleInputChange, className: 'w-full border p-2 rounded mt-1' })
+                                ),
+                                React.createElement('div', null,
+                                    React.createElement('label', { className: 'block text-xs font-bold uppercase text-gray-500' }, 'Sasaran / Kehadiran'),
+                                    React.createElement('input', { name: 'sasaran', value: data.sasaran, onChange: handleInputChange, className: 'w-full border p-2 rounded mt-1' })
+                                )
+                            ),
+                            // Maklumat Kanan
+                            React.createElement('div', { className: 'space-y-4' },
+                                React.createElement('h2', { className: 'text-lg font-semibold border-b pb-2 text-gray-700' }, 'Butiran Laporan'),
+                                React.createElement('div', null,
+                                    React.createElement('label', { className: 'block text-xs font-bold uppercase text-gray-500' }, 'Objektif'),
+                                    React.createElement('textarea', { name: 'objektif', value: data.objektif, onChange: handleInputChange, className: 'w-full border p-2 rounded mt-1', rows: 2 })
+                                ),
+                                React.createElement('div', null,
+                                    React.createElement('label', { className: 'block text-xs font-bold uppercase text-gray-500' }, 'Aktiviti'),
+                                    React.createElement('textarea', { name: 'aktiviti', value: data.aktiviti, onChange: handleInputChange, className: 'w-full border p-2 rounded mt-1', rows: 3 })
+                                ),
+                                React.createElement('div', { className: 'grid grid-cols-2 gap-2' },
+                                    React.createElement('div', null,
+                                        React.createElement('label', { className: 'block text-xs font-bold uppercase text-gray-500' }, 'Kekuatan'),
+                                        React.createElement('textarea', { name: 'kekuatan', value: data.kekuatan, onChange: handleInputChange, className: 'w-full border p-2 rounded mt-1', rows: 2 })
+                                    ),
+                                    React.createElement('div', null,
+                                        React.createElement('label', { className: 'block text-xs font-bold uppercase text-gray-500' }, 'Kelemahan'),
+                                        React.createElement('textarea', { name: 'kelemahan', value: data.kelemahan, onChange: handleInputChange, className: 'w-full border p-2 rounded mt-1', rows: 2 })
+                                    )
+                                )
+                            )
+                        ),
+
+                        // Gambar
+                        React.createElement('div', { className: 'mt-8' },
+                            React.createElement('h2', { className: 'text-lg font-semibold border-b pb-2 text-gray-700 mb-4' }, 'Gambar Aktiviti (Maks 6)'),
+                            React.createElement('div', { className: 'flex flex-wrap gap-3' },
+                                data.images.map((img, idx) => 
+                                    React.createElement('div', { key: idx, className: 'relative w-20 h-20 border rounded shadow-sm overflow-hidden' },
+                                        React.createElement('img', { src: img, className: 'w-full h-full object-cover' }),
+                                        React.createElement('button', { onClick: () => removeImage(idx), className: 'absolute top-0 right-0 bg-red-600 text-white w-5 h-5 text-xs flex items-center justify-center' }, '×')
+                                    )
+                                ),
+                                data.images.length < 6 && React.createElement('label', { className: 'w-20 h-20 border-2 border-dashed border-gray-300 rounded flex items-center justify-center cursor-pointer hover:bg-gray-50 text-gray-400 text-2xl font-light' }, 
+                                    '+', 
+                                    React.createElement('input', { type: 'file', accept: 'image/*', multiple: true, onChange: handleImageUpload, className: 'hidden' })
+                                )
+                            )
+                        ),
+
+                        React.createElement('button', { 
+                            onClick: generatePDF, 
+                            disabled: isGenerating,
+                            className: `w-full mt-10 py-4 font-bold rounded-lg shadow-md transition-all ${isGenerating ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700 text-white'}`
+                        }, isGenerating ? 'MENJANA PDF...' : 'JANA PDF')
+                    ),
+
+                    // TEMPLATE LAPORAN (Hidden from view, used for canvas)
+                    React.createElement('div', { className: 'absolute -left-[9999px] top-0' },
+                        React.createElement('div', { 
+                            ref: reportRef, 
+                            className: 'bg-white w-[210mm] min-h-[297mm] p-[15mm] text-black leading-tight',
+                            style: { boxSizing: 'border-box' }
+                        },
+                            // Header OPR
+                            React.createElement('div', { className: 'flex flex-col items-center mb-6 pb-4 border-b-2 border-black' },
+                                React.createElement('img', { src: LOGO_URL, className: 'w-20 mb-2' }),
+                                React.createElement('h1', { className: 'text-xl font-bold uppercase tracking-wider' }, 'SMK DANGI'),
+                                React.createElement('h2', { className: 'text-lg font-bold' }, 'ONE PAGE REPORT (OPR)')
+                            ),
+
+                            // Jadual Laporan
+                            React.createElement('table', { className: 'w-full border-collapse border border-black text-sm' },
+                                React.createElement('tbody', null,
+                                    React.createElement('tr', null,
+                                        React.createElement('td', { className: 'border border-black p-2 font-bold bg-gray-100 w-1/4' }, 'Nama Program'),
+                                        React.createElement('td', { className: 'border border-black p-2 w-3/4 font-semibold uppercase' }, data.namaProgram || '-')
+                                    ),
+                                    React.createElement('tr', null,
+                                        React.createElement('td', { className: 'border border-black p-2 font-bold bg-gray-100' }, 'Anjuran'),
+                                        React.createElement('td', { className: 'border border-black p-2' }, data.anjuran || '-')
+                                    ),
+                                    React.createElement('tr', null,
+                                        React.createElement('td', { className: 'border border-black p-2 font-bold bg-gray-100' }, 'Tarikh / Masa / Tempat'),
+                                        React.createElement('td', { className: 'border border-black p-2' }, 
+                                            `${data.tarikh || '-'} / ${data.masa || '-'} / ${data.tempat || '-'}`
+                                        )
+                                    ),
+                                    React.createElement('tr', null,
+                                        React.createElement('td', { className: 'border border-black p-2 font-bold bg-gray-100' }, 'Sasaran / Kehadiran'),
+                                        React.createElement('td', { className: 'border border-black p-2' }, data.sasaran || '-')
+                                    ),
+                                    React.createElement('tr', null,
+                                        React.createElement('td', { colSpan: 2, className: 'border border-black p-2 font-bold bg-gray-100' }, 'Objektif')
+                                    ),
+                                    React.createElement('tr', null,
+                                        React.createElement('td', { colSpan: 2, className: 'border border-black p-3 italic' }, data.objektif || '-')
+                                    ),
+                                    React.createElement('tr', null,
+                                        React.createElement('td', { colSpan: 2, className: 'border border-black p-2 font-bold bg-gray-100' }, 'Ringkasan Aktiviti')
+                                    ),
+                                    React.createElement('tr', null,
+                                        React.createElement('td', { colSpan: 2, className: 'border border-black p-3 min-h-[100px] whitespace-pre-wrap' }, data.aktiviti || '-')
+                                    ),
+                                    React.createElement('tr', null,
+                                        React.createElement('td', { className: 'border border-black p-2 font-bold bg-gray-100' }, 'Kekuatan'),
+                                        React.createElement('td', { className: 'border border-black p-2 font-bold bg-gray-100' }, 'Kelemahan')
+                                    ),
+                                    React.createElement('tr', { className: 'h-24' },
+                                        React.createElement('td', { className: 'border border-black p-3' }, data.kekuatan || '-'),
+                                        React.createElement('td', { className: 'border border-black p-3' }, data.kelemahan || '-')
+                                    )
+                                )
+                            ),
+
+                            // Grid Gambar
+                            React.createElement('div', { className: 'mt-8' },
+                                React.createElement('h3', { className: 'text-center font-bold mb-4 uppercase underline text-sm' }, 'Lensa Kamera'),
+                                React.createElement('div', { className: 'grid grid-cols-3 gap-2' },
+                                    [0, 1, 2, 3, 4, 5].map(idx => 
+                                        React.createElement('div', { key: idx, className: 'aspect-video border border-black bg-gray-50 overflow-hidden flex items-center justify-center' },
+                                            data.images[idx] 
+                                                ? React.createElement('img', { src: data.images[idx], className: 'w-full h-full object-cover' })
+                                                : React.createElement('span', { className: 'text-[8px] text-gray-300' }, 'TIADA GAMBAR')
+                                        )
+                                    )
+                                )
+                            ),
+
+                            // Footer Laporan
+                            React.createElement('div', { className: 'mt-auto pt-10 flex justify-between text-[10px] text-gray-400' },
+                                React.createElement('span', null, `Dijana pada: ${new Date().toLocaleString('ms-MY')}`),
+                                React.createElement('span', null, 'DOKUMEN RASMI SMK DANGI')
+                            )
+                        )
+                    )
+                )
+            );
+        };
+
+        ReactDOM.render(React.createElement(App), document.getElementById('root'));
+    </script>
+</body>
+</html>
